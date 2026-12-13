@@ -17,7 +17,8 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: uv run --no-project --with fonttools --with brotli python make_readme.py
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # A personal token (public read-only), since the Actions token can't read other orgs' stargazers
+          GITHUB_TOKEN: ${{ secrets.PROFILE_TOKEN }}
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
