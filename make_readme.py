@@ -91,8 +91,11 @@ def api(path: str, accept: str = "application/vnd.github+json", body: dict | Non
                                  data=json.dumps(body).encode() if body else None)
     if token := os.environ.get("GITHUB_TOKEN"):
         req.add_header("Authorization", f"Bearer {token}")
-    with urllib.request.urlopen(req) as r:
-        return json.load(r)
+    try:
+        with urllib.request.urlopen(req) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        sys.exit(f"GitHub API {e.code} on {path}: {e.read().decode()[:300]}")
 
 
 def get(url: str):
