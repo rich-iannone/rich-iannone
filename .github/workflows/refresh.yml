@@ -3,7 +3,8 @@ name: refresh
 
 on:
   schedule:
-    - cron: "0 12 * * *"
+    # Off the hour, since GitHub can delay or drop scheduled runs at the top of busy hours
+    - cron: "23 11 * * *"   # 6:23am in Toronto in winter, 7:23am in summer
   workflow_dispatch:
 
 permissions:
