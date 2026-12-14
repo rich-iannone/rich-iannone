@@ -5,12 +5,18 @@ There are two of them, profile-night.svg for GitHub's dark mode and profile-day.
     GITHUB_TOKEN=$(gh auth token) uv run --no-project --with fonttools --with brotli python make_readme.py
     uv run --no-project --with fonttools --with brotli python make_readme.py --cached   # reuse .cache/
 
-Everything is measured at render time: from the GitHub API, followers, stars and when each one
-was given, releases, last pushes, and the contribution calendar; from pypistats.org and the CRAN
+Everything is measured at render time: from the GitHub API, followers, stars, releases, last
+pushes, and the contribution calendar; from pypistats.org and the CRAN
 logs, each package's downloads in the last month; and from Open-Meteo, the day's weather and
 daylight in Toronto, which take turns with the date in the title bar. The animation is CSS in
 the SVG, so it plays inside an <img> on GitHub with no scripts. IBM Plex Mono (SIL OFL, in
 fonts/) is embedded as a subset, so the columns line up on every system.
+
+The star replay reads stars.json, each project's stars at the end of each year. Every run writes
+the current year's count there, so a finished year keeps its last one. Only admins and
+collaborators can list stargazers, so the past years are filled in once, with a personal token:
+
+    GITHUB_TOKEN=$(gh auth token) uv run --no-project --with fonttools --with brotli python make_readme.py --seed-stars
 
 The favorite book, album, and film come from favorites.csv (month, kind, title, by). Each one
 shown is the latest pick at or before the current month, so a new row takes over on its month.
@@ -35,6 +41,7 @@ from fontTools.ttLib import TTFont
 
 HERE = Path(__file__).parent
 CACHE = HERE / ".cache" / "data.json"
+STARS = HERE / "stars.json"
 USER = "rich-iannone"
 CITY, LAT, LON, TZ = "Toronto", 43.65, -79.38, "America/Toronto"
 
@@ -117,11 +124,6 @@ def fetch() -> dict:
     data = {"user": api(f"users/{USER}"), "repos": {}}
     for _, repo, lang, _ in PROJECTS:
         info = api(f"repos/{repo}")
-        starred, page = [], 1
-        while batch := api(f"repos/{repo}/stargazers?per_page=100&page={page}",
-                           accept="application/vnd.github.star+json"):
-            starred += [s["starred_at"] for s in batch]
-            page += 1
         releases, page = [], 1
         while batch := api(f"repos/{repo}/releases?per_page=100&page={page}"):
             releases += [r["published_at"] for r in batch if r["published_at"]]
@@ -129,7 +131,7 @@ def fetch() -> dict:
         release = api(f"repos/{repo}/releases/latest")
         # A project counts as new from its first release, since some were private until then
         data["repos"][repo] = dict(stars=info["stargazers_count"], created=info["created_at"],
-                                   pushed=info["pushed_at"], starred=starred,
+                                   pushed=info["pushed_at"],
                                    tag=release["tag_name"], released=release["published_at"],
                                    first=min(releases), downloads=downloads(repo, lang))
     data["weather"] = get("https://api.open-meteo.com/v1/forecast?"
@@ -140,7 +142,30 @@ def fetch() -> dict:
     cal = api("graphql", body={"query": q, "variables": {"u": USER}})
     data["calendar"] = cal["data"]["user"]["contributionsCollection"]["contributionCalendar"]
     data["now"] = dt.datetime.now(dt.UTC).isoformat()
+    history = json.loads(STARS.read_text()) if STARS.exists() else {}
+    for repo, r in data["repos"].items():
+        history.setdefault(repo, {})[data["now"][:4]] = r["stars"]
+    STARS.write_text(json.dumps(history, indent=2, sort_keys=True) + "\n")
+    data["stars"] = history
     return data
+
+
+def seed_stars():
+    """Count each project's stars at the end of every past year, from when each star was given."""
+    history = json.loads(STARS.read_text()) if STARS.exists() else {}
+    year = dt.date.today().year
+    for _, repo, _, _ in PROJECTS:
+        stamps, page = [], 1
+        while batch := api(f"repos/{repo}/stargazers?per_page=100&page={page}",
+                           accept="application/vnd.github.star+json"):
+            stamps += [int(s["starred_at"][:4]) for s in batch]
+            page += 1
+        born = int(api(f"repos/{repo}")["created_at"][:4])
+        counts = history.setdefault(repo, {})
+        for yr in range(born, year):
+            counts[str(yr)] = sum(1 for x in stamps if x <= yr)
+        print(f"{repo}: {len(stamps):,} stars since {born}")
+    STARS.write_text(json.dumps(history, indent=2, sort_keys=True) + "\n")
 
 
 SKY = {0: "clear", 1: "mostly clear", 2: "partly cloudy", 3: "overcast", 45: "fog", 48: "fog",
@@ -332,12 +357,14 @@ def view_replay(tl, s, e, d):
     for row, (name, repo, _, _) in enumerate(shown, start=2):
         r = d["repos"][repo]
         born = when(r["created"]).year
-        stamps = sorted(when(x) for x in r["starred"])
+        history = d["stars"].get(repo, {})
 
         def count(yr):
             if yr == now.year:
                 return r["stars"]
-            return sum(1 for x in stamps if x.year <= yr)
+            # A year that was never recorded keeps the count of the last one that was
+            past = [int(y_) for y_ in history if int(y_) <= yr]
+            return history[str(max(past))] if past else 0
 
         # The name is dim until the year the repo was made
         out.append(g(tl.show(at, t_year[born]), text(PADX, row, name, color=C["edge"], bold=True)))
@@ -578,6 +605,8 @@ def preview() -> str:
 
 
 def main():
+    if "--seed-stars" in sys.argv:
+        seed_stars()
     if "--cached" in sys.argv and CACHE.exists():
         d = json.loads(CACHE.read_text())
     else:
