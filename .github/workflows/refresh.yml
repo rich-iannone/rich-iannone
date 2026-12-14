@@ -17,11 +17,11 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: uv run --no-project --with fonttools --with brotli python make_readme.py
         env:
-          # A personal token (public read-only), since the Actions token can't read other orgs' stargazers
+          # A personal token with public read-only access, since the Actions one only covers this repo
           GITHUB_TOKEN: ${{ secrets.PROFILE_TOKEN }}
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
-          git add profile-day.svg profile-night.svg
+          git add profile-day.svg profile-night.svg stars.json
           git diff --cached --quiet || git commit -m "Refresh profile terminal"
           git push
