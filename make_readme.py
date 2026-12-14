@@ -19,8 +19,9 @@ and again whenever a project is added:
 
     GITHUB_TOKEN=$(gh auth token) uv run --no-project --with fonttools --with brotli python make_readme.py --seed-stars
 
-The favorite book, album, and film come from favorites.csv (month, kind, title, by). Each one
-shown is the latest pick at or before the current month, so a new row takes over on its month.
+The favorite book, album, film, restaurant, and project come from favorites.csv (month, kind,
+title, by). Each one shown is the latest pick at or before the current month, so a new row takes
+over on its month.
 Every run also writes .cache/preview.html, which shows both versions the way GitHub will.
 """
 
@@ -96,7 +97,8 @@ THEMES = {
 C = THEMES["night"]   # the palette being drawn with; render() switches it
 LEVELS = ["NONE", "FIRST_QUARTILE", "SECOND_QUARTILE", "THIRD_QUARTILE", "FOURTH_QUARTILE"]
 LANG = {"R": "blue", "Python": "yellow"}
-KIND = {"book": "purple", "album": "blue", "film": "yellow"}
+KIND = {"book": "purple", "album": "blue", "film": "yellow", "restaurant": "green",
+        "project": "purple"}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -578,8 +580,8 @@ def view_favorites(tl, s, e, d):
     rows = [text(PADX, 1, month, color=C["green"], bold=True)]
     for i, r in enumerate(picks, start=3):
         rows.append(text(PADX, i, r["kind"].upper(), color=C[KIND[r["kind"]]])
-                    + text(PADX + 8 * CW, i, fit(r["title"], width - 4), bold=True)
-                    + text(PADX + (8 + width) * CW, i, fit(r["by"], 90 - 8 - width),
+                    + text(PADX + 12 * CW, i, fit(r["title"], width - 4), bold=True)
+                    + text(PADX + (12 + width) * CW, i, fit(r["by"], 90 - 12 - width),
                            color=C["muted"]))
     return svg + lines_in(tl, at, e, rows, gap=0.2)
 
