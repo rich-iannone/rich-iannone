@@ -6,7 +6,7 @@ There are two of them, profile-night.svg for GitHub's dark mode and profile-day.
     uv run --no-project --with fonttools --with brotli python make_readme.py --cached   # reuse .cache/
 
 Everything is measured at render time: from the GitHub API, followers, stars, releases, last
-pushes, and the contribution calendar; from pypistats.org and the CRAN
+pushes, the contribution calendar, and how far along each book is; from pypistats.org and the CRAN
 logs, each package's downloads in the last month; and from Open-Meteo, the day's weather and
 daylight in Toronto, which take turns with the date in the title bar. The animation is CSS in
 the SVG, so it plays inside an <img> on GitHub with no scripts. IBM Plex Mono (SIL OFL, in
@@ -14,7 +14,8 @@ fonts/) is embedded as a subset, so the columns line up on every system.
 
 The star replay reads stars.json, each project's stars at the end of each year. Every run writes
 the current year's count there, so a finished year keeps its last one. Only admins and
-collaborators can list stargazers, so the past years are filled in once, with a personal token:
+collaborators can list stargazers, so the past years are filled in with a personal token, once
+and again whenever a project is added:
 
     GITHUB_TOKEN=$(gh auth token) uv run --no-project --with fonttools --with brotli python make_readme.py --seed-stars
 
@@ -59,8 +60,17 @@ PROJECTS = [
     ("gridwell", "rich-iannone/gridwell", "Python", "Make a table once, get it in eleven formats"),
     ("EdgeCase", "rich-iannone/edgecase", "Python", "Fast, friendly graph analysis"),
     ("trialforge", "rich-iannone/trialforge", "Python", "Synthetic clinical-trial data from study specs"),
+    ("sweet-data", "rich-iannone/sweet-data", "Python", "Explore and transform data in the terminal"),
+    ("talk-box", "rich-iannone/talk-box", "Python", "LLM chatbots with attention-optimized prompts"),
 ]
 ROWS = 6   # a listing shows the top six of its ranking, so which ones appear can change
+
+BOOKS = [
+    # title, repo, language; each is a Quarto book with numbered chapter files (01-intro.qmd)
+    ("The Great Tables Book", "rich-iannone/great-tables-the-book", "Python"),
+    ("Pointblank: The Complete Guide", "rich-iannone/pointblank-the-complete-guide", "Python"),
+    ("Effective Display Tables with gt", "rich-iannone/gt-effective-display-tables", "R"),
+]
 
 
 def top(d: dict, key: str, newest_first: bool = True) -> list[tuple]:
@@ -142,12 +152,36 @@ def fetch() -> dict:
     cal = api("graphql", body={"query": q, "variables": {"u": USER}})
     data["calendar"] = cal["data"]["user"]["contributionsCollection"]["contributionCalendar"]
     data["now"] = dt.datetime.now(dt.UTC).isoformat()
+    data["books"] = books(when(data["now"]))
     history = json.loads(STARS.read_text()) if STARS.exists() else {}
     for repo, r in data["repos"].items():
         history.setdefault(repo, {})[data["now"][:4]] = r["stars"]
     STARS.write_text(json.dumps(history, indent=2, sort_keys=True) + "\n")
     data["stars"] = history
     return data
+
+
+def books(now: dt.datetime) -> dict:
+    """Each book's chapter count, when it was last written, and its commits in the last 30 days."""
+    since = (now - dt.timedelta(days=30)).isoformat()
+    parts = []
+    for i, (_, repo, _) in enumerate(BOOKS):
+        owner, name = repo.split("/")
+        parts.append(f'b{i}:repository(owner:"{owner}",name:"{name}"){{'
+                     f'defaultBranchRef{{target{{...on Commit{{'
+                     f'last:history(first:1){{nodes{{committedDate}}}}'
+                     f'recent:history(since:"{since}"){{totalCount}}}}}}}}'
+                     f'object(expression:"HEAD:"){{...on Tree{{entries{{name}}}}}}}}')
+    got = api("graphql", body={"query": "query{" + "".join(parts) + "}"})["data"]
+    out = {}
+    for i, (_, repo, _) in enumerate(BOOKS):
+        b = got[f"b{i}"]
+        head = b["defaultBranchRef"]["target"]
+        files = [e["name"] for e in b["object"]["entries"]]
+        out[repo] = dict(chapters=sum(1 for f in files if re.match(r"\d+-.+\.qmd$", f)),
+                         written=head["last"]["nodes"][0]["committedDate"],
+                         commits=head["recent"]["totalCount"])
+    return out
 
 
 def seed_stars():
@@ -309,7 +343,8 @@ def lines_in(tl, at, e, rows, gap=0.07) -> str:
 def view_whoami(tl, s, e, d):
     svg, at = command(tl, s, e, "whoami")
     total = sum(r["stars"] for r in d["repos"].values())
-    count = "zero one two three four five six seven eight nine ten eleven twelve".split()
+    count = ("zero one two three four five six seven eight nine ten eleven twelve thirteen "
+             "fourteen fifteen sixteen seventeen eighteen nineteen twenty").split()
     rows = [
         text(PADX, 1, "Richard Iannone", bold=True),
         text(PADX, 2, "Software engineer at Posit. Open-source tools for data in R and Python.",
@@ -491,6 +526,34 @@ def view_contributions(tl, s, e, d):
             + g(tl.show(at + 1.7, e), summary))
 
 
+def view_books(tl, s, e, d):
+    """The books being written, most recently worked on first."""
+    svg, at = command(tl, s, e, "books --in-progress")
+    now = when(d["now"])
+    cols = [0, 36, 45, 56, 71]
+    head = "".join(text(PADX + c * CW, 1, h, color=C["muted"])
+                   for c, h in zip(cols, ["BOOK", "LANG", "CHAPTERS", "LAST WRITTEN", "LAST 30 DAYS"]))
+    rows = [head]
+    shown = sorted(BOOKS, key=lambda b: d["books"][b[1]]["written"], reverse=True)
+    for i, (title, repo, lang) in enumerate(shown, start=2):
+        b = d["books"][repo]
+        written = when(b["written"])
+        fresh = (now - written).days < 7
+        commits = f"{b['commits']:,}".rjust(5) + " commit" + "s" * (b["commits"] != 1)
+        rows.append(text(PADX, i, title, bold=True)
+                    + text(PADX + cols[1] * CW, i, lang, color=C[LANG[lang]])
+                    + text(PADX + cols[2] * CW, i, str(b["chapters"]).rjust(3))
+                    + text(PADX + cols[3] * CW, i, ago(written, now),
+                           color=C["green"] if fresh else C["muted"])
+                    + text(PADX + cols[4] * CW, i, commits,
+                           color=C["green"] if b["commits"] else C["muted"]))
+    chapters = sum(b["chapters"] for b in d["books"].values())
+    commits = sum(b["commits"] for b in d["books"].values())
+    rows.append(text(PADX, len(BOOKS) + 3, f"{chapters} chapters so far, and {commits:,} commits "
+                     "to them in the last 30 days", color=C["muted"]))
+    return svg + lines_in(tl, at, e, rows)
+
+
 def favorites(now: dt.datetime) -> tuple[str, list[dict]]:
     """The newest pick of each kind made at or before this month, and that month's name."""
     month = f"{now:%Y-%m}"
@@ -522,7 +585,7 @@ def view_favorites(tl, s, e, d):
 
 
 VIEWS = [(view_whoami, 5.5), (view_ls, 7), (view_replay, 11), (view_newest, 6.5),
-         (view_downloads, 6.5), (view_releases, 7),
+         (view_downloads, 6.5), (view_releases, 7), (view_books, 6.5),
          (view_contributions, 7.5), (view_favorites, 6)]
 
 
