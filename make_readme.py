@@ -6,7 +6,8 @@ There are two of them, profile-night.svg for GitHub's dark mode and profile-day.
     uv run --no-project --with fonttools --with brotli python make_readme.py --cached   # reuse .cache/
 
 Everything is measured at render time: from the GitHub API, followers, stars, releases, last
-pushes, the contribution calendar, and how far along each book is; from pypistats.org and the CRAN
+pushes, and how far along each book is; from the profile page, the contribution calendar as
+visitors see it, private contributions included; from pypistats.org and the CRAN
 logs, each package's downloads in the last month; and from Open-Meteo, the day's weather and
 daylight in Toronto, which take turns with the date in the title bar. The animation is CSS in
 the SVG, so it plays inside an <img> on GitHub with no scripts. IBM Plex Mono (SIL OFL, in
@@ -132,6 +133,35 @@ def downloads(repo: str, lang: str) -> int:
     return get(f"https://pypistats.org/api/packages/{package}/recent")["data"]["last_month"]
 
 
+def calendar() -> dict:
+    """The contribution calendar as the profile shows it to visitors. The GraphQL one leaves out
+    contributions to repositories the token can't read, and the Actions token can only read public
+    ones, while the profile counts private contributions too (without saying where they were)."""
+    req = urllib.request.Request(f"https://github.com/users/{USER}/contributions",
+                                 headers={"User-Agent": f"{USER}-profile-readme"})
+    with urllib.request.urlopen(req) as r:
+        html = r.read().decode()
+    # Each day is a cell with its date and level, and a tooltip with its count
+    tips = dict(re.findall(r'<tool-tip [^>]*for="([^"]+)"[^>]*>(No|[\d,]+) contributions? on', html))
+    days = []
+    for tag in re.findall(r"<td [^>]*ContributionCalendar-day[^>]*>", html):
+        a = dict(re.findall(r'([\w-]+)="([^"]*)"', tag))
+        if "data-date" in a:
+            n = tips.get(a["id"])
+            if n is None:
+                sys.exit(f"No contribution count for {a['data-date']} on the profile page")
+            days.append(dict(date=a["data-date"], contributionLevel=LEVELS[int(a["data-level"])],
+                             contributionCount=0 if n == "No" else int(n.replace(",", ""))))
+    if len(days) < 365:
+        sys.exit(f"Read only {len(days)} days of contributions from the profile page")
+    weeks = []
+    for day in sorted(days, key=lambda x: x["date"]):
+        if not weeks or dt.date.fromisoformat(day["date"]).weekday() == 6:   # weeks start on Sunday
+            weeks.append({"contributionDays": []})
+        weeks[-1]["contributionDays"].append(day)
+    return {"totalContributions": sum(x["contributionCount"] for x in days), "weeks": weeks}
+
+
 def fetch() -> dict:
     data = {"user": api(f"users/{USER}"), "repos": {}}
     for _, repo, lang, _ in PROJECTS:
@@ -149,10 +179,7 @@ def fetch() -> dict:
     data["weather"] = get("https://api.open-meteo.com/v1/forecast?"
                           f"latitude={LAT}&longitude={LON}&timezone={TZ}&forecast_days=2&daily="
                           "weather_code,temperature_2m_max,temperature_2m_min,daylight_duration")
-    q = ("query($u:String!){user(login:$u){contributionsCollection{contributionCalendar{"
-         "totalContributions weeks{contributionDays{date contributionCount contributionLevel}}}}}}")
-    cal = api("graphql", body={"query": q, "variables": {"u": USER}})
-    data["calendar"] = cal["data"]["user"]["contributionsCollection"]["contributionCalendar"]
+    data["calendar"] = calendar()
     data["now"] = dt.datetime.now(dt.UTC).isoformat()
     data["books"] = books(when(data["now"]))
     history = json.loads(STARS.read_text()) if STARS.exists() else {}
@@ -508,8 +535,9 @@ def view_contributions(tl, s, e, d):
     for x in days:
         run = run + 1 if x["contributionCount"] else 0
         streak = max(streak, run)
+    # Today isn't over yet (and the refresh runs early), so a day without any so far is no break
     current = 0
-    for x in reversed(days):
+    for x in reversed(days if days[-1]["contributionCount"] else days[:-1]):
         if not x["contributionCount"]:
             break
         current += 1
