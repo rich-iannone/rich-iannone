@@ -1,14 +1,14 @@
 {
   "posit-dev/great-docs": {
     "2025": 7,
-    "2026": 353
+    "2026": 367
   },
   "posit-dev/great-tables": {
     "2022": 1,
     "2023": 152,
     "2024": 1915,
     "2025": 2549,
-    "2026": 2937
+    "2026": 2938
   },
   "posit-dev/multimark": {
     "2026": 11
@@ -19,7 +19,7 @@
   "posit-dev/pointblank": {
     "2024": 14,
     "2025": 310,
-    "2026": 579
+    "2026": 594
   },
   "rich-iannone/DiagrammeR": {
     "2014": 38,
@@ -41,7 +41,7 @@
     "2026": 5
   },
   "rich-iannone/greenwood": {
-    "2026": 96
+    "2026": 110
   },
   "rich-iannone/gridwell": {
     "2026": 12
