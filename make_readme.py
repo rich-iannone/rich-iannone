@@ -54,9 +54,12 @@ PROJECTS = [
     ("gt", "rstudio/gt", "R", "Publication-quality display tables"),
     ("DiagrammeR", "rich-iannone/DiagrammeR", "R", "Graphs and diagrams from tabular data"),
     ("Pointblank", "posit-dev/pointblank", "Python", "Data validation that reports back as a table"),
+    ("pointblank", "rstudio/pointblank", "R", "Data quality checks and metadata reports"),
+    ("blastula", "rstudio/blastula", "R", "HTML email messages, composed and sent from R"),
     ("Great Docs", "posit-dev/great-docs", "Python", "Docs sites for people, and for agents"),
     ("Greenwood", "rich-iannone/greenwood", "Python", "Survival analysis, done the modern way"),
     ("Whittaker", "rich-iannone/whittaker", "Python", "Generalized additive models, with inference"),
+    ("glassdelta", "rich-iannone/glassdelta", "Python", "Meta-analysis, from effect sizes to publication bias"),
     ("multimark", "posit-dev/multimark", "Python", "Fast Markdown rendering, six output formats"),
     ("nokap", "posit-dev/nokap", "Python", "Screenshots and PDFs of any web page"),
     ("gridwell", "rich-iannone/gridwell", "Python", "Make a table once, get it in eleven formats"),
@@ -130,7 +133,13 @@ def downloads(repo: str, lang: str) -> int:
     if lang == "R":
         return get(f"https://cranlogs.r-pkg.org/downloads/total/last-month/{package}")[0]["downloads"]
     time.sleep(1)   # pypistats asks for gentle use
-    return get(f"https://pypistats.org/api/packages/{package}/recent")["data"]["last_month"]
+    try:
+        return get(f"https://pypistats.org/api/packages/{package}/recent")["data"]["last_month"]
+    except urllib.error.HTTPError as e:
+        # pypistats only knows a package after a day of downloads, so a new one has none yet
+        if e.code == 404:
+            return 0
+        raise
 
 
 def calendar() -> dict:
@@ -680,16 +689,18 @@ def render(d: dict, theme: str) -> str:
 def preview() -> str:
     """The README as GitHub shows it on the profile page, once in light mode and once in dark."""
     readme = (HERE / "README.md").read_text()
-    links = "".join(f'<p>{line}</p>' for line in readme.splitlines() if line.startswith("["))
+    # The paragraphs under the terminal: the lists of projects and books, in GitHub's <sub> text
+    links = "".join(f"<p>{p}</p>" for p in readme.split("</picture>")[1].strip().split("\n\n"))
     links = re.sub(r"\[([^]]+)\]\(([^)]+)\)", r'<a href="\2">\1</a>', links)
     page = ('<section style="background:{bg};color:{fg};padding:32px 40px">'
             '<div style="max-width:900px;margin:auto;border:1px solid {edge};border-radius:6px;'
             'padding:16px 20px"><div style="font-size:12px;color:{muted};margin-bottom:12px">'
             'rich-iannone / README.md</div><img src="../profile-{theme}.svg" width="860">'
-            '<div style="font-size:16px">{links}</div></div></section>')
+            '<div style="font-size:16px;line-height:1.5">{links}</div></div></section>')
     style = ("body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}"
              "section:first-child a{color:#0969da}section:last-child a{color:#4493f8}"
-             "a{text-decoration:none}")
+             "a{text-decoration:none}p{margin:0 0 16px}"
+             "sub{font-size:75%;line-height:0;position:relative;vertical-align:baseline;bottom:-.25em}")
     return (f"<!doctype html><title>Profile preview</title><style>{style}</style>"
             + page.format(bg="#ffffff", fg="#1f2328", edge="#d0d7de", muted="#59636e",
                           theme="day", links=links)
