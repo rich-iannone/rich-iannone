@@ -4,7 +4,7 @@
 </picture>
 
 <sub><b>Python:</b> [Great Tables](https://github.com/posit-dev/great-tables), [Pointblank](https://github.com/posit-dev/pointblank), [Great Docs](https://github.com/posit-dev/great-docs), [Whittaker](https://github.com/rich-iannone/whittaker), [glassdelta](https://github.com/rich-iannone/glassdelta), [multimark](https://github.com/posit-dev/multimark), [nokap](https://github.com/posit-dev/nokap), [EdgeCase](https://github.com/rich-iannone/edgecase), [sweet-data](https://github.com/rich-iannone/sweet-data), [talk-box](https://github.com/rich-iannone/talk-box)<br>
-<b>R:</b> [gt](https://github.com/rstudio/gt), [DiagrammeR](https://github.com/rich-iannone/DiagrammeR), [pointblank](https://github.com/rstudio/pointblank), [blastula](https://github.com/rstudio/blastula)<br>
+<b>R:</b> [gt](https://github.com/rstudio/gt), [DiagrammeR](https://github.com/rich-iannone/DiagrammeR), [pointblank](https://github.com/rstudio/pointblank), [blastula](https://github.com/rstudio/blastula), [bigD](https://github.com/rstudio/bigD), [i18n](https://github.com/rich-iannone/i18n), [omsvg](https://github.com/rich-iannone/omsvg), [juicyjuice](https://github.com/rstudio/juicyjuice)<br>
 <b>Python/R:</b> [Greenwood](https://github.com/rich-iannone/greenwood), [gridwell](https://github.com/rich-iannone/gridwell), [trialforge](https://github.com/rich-iannone/trialforge)</sub>
 
 <sub><b>Books:</b> [The Great Tables Book](https://rich-iannone.github.io/great-tables-the-book/), [Pointblank: The Complete Guide](https://rich-iannone.github.io/pointblank-the-complete-guide/), [Creating Effective Display Tables with gt](https://rich-iannone.github.io/gt-effective-display-tables/)</sub>
