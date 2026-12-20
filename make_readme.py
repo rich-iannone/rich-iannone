@@ -56,6 +56,10 @@ PROJECTS = [
     ("Pointblank", "posit-dev/pointblank", "Python", "Data validation that reports back as a table"),
     ("pointblank", "rstudio/pointblank", "R", "Data quality checks and metadata reports"),
     ("blastula", "rstudio/blastula", "R", "HTML email messages, composed and sent from R"),
+    ("bigD", "rstudio/bigD", "R", "Dates and times, formatted for any locale"),
+    ("i18n", "rich-iannone/i18n", "R", "Locale data from the Unicode CLDR, as tables"),
+    ("omsvg", "rich-iannone/omsvg", "R", "Build and transform SVG images"),
+    ("juicyjuice", "rstudio/juicyjuice", "R", "Inline CSS properties into HTML tags"),
     ("Great Docs", "posit-dev/great-docs", "Python", "Docs sites for people, and for agents"),
     ("Greenwood", "rich-iannone/greenwood", "Python", "Survival analysis, done the modern way"),
     ("Whittaker", "rich-iannone/whittaker", "Python", "Generalized additive models, with inference"),
@@ -383,6 +387,7 @@ def view_whoami(tl, s, e, d):
     total = sum(r["stars"] for r in d["repos"].values())
     count = ("zero one two three four five six seven eight nine ten eleven twelve thirteen "
              "fourteen fifteen sixteen seventeen eighteen nineteen twenty").split()
+    count += [f"twenty-{n}" for n in count[1:10]] + ["thirty"]
     rows = [
         text(PADX, 1, "Richard Iannone", bold=True),
         text(PADX, 2, "Software engineer at Posit. Open-source tools for data in R and Python.",
