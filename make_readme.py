@@ -650,6 +650,7 @@ def font_face(path: Path, weight: int, chars: str) -> str:
     font = TTFont(path)
     opts = subset.Options()
     opts.flavor, opts.layout_features = "woff2", []
+    opts.drop_tables += ["meta"]   # metadata about the font, which fontTools would drop anyway, noisily
     sub = subset.Subsetter(opts)
     sub.populate(text=chars)
     sub.subset(font)
