@@ -127,8 +127,17 @@ def api(path: str, accept: str = "application/vnd.github+json", body: dict | Non
 
 def get(url: str):
     req = urllib.request.Request(url, headers={"User-Agent": f"{USER}-profile-readme"})
-    with urllib.request.urlopen(req) as r:
-        return json.load(r)
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(req) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            # A busy service (pypistats limits the runners' shared addresses) asks us to come
+            # back later, so wait as long as it says, or longer each time, and try again
+            if (e.code != 429 and e.code < 500) or attempt == 3:
+                raise
+            wait = e.headers.get("Retry-After", "")
+            time.sleep(int(wait) if wait.isdigit() else 15 * 2 ** attempt)
 
 
 def downloads(repo: str, lang: str) -> int:
