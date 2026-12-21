@@ -13,6 +13,7 @@ permissions:
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    timeout-minutes: 15   # a run takes about a minute, so anything longer is stuck
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
