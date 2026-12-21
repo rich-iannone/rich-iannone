@@ -47,6 +47,7 @@ CACHE = HERE / ".cache" / "data.json"
 STARS = HERE / "stars.json"
 USER = "rich-iannone"
 CITY, LAT, LON, TZ = "Toronto", 43.65, -79.38, "America/Toronto"
+TIMEOUT = 30   # seconds to wait on any one request, so a stalled one fails the run, not hangs it
 
 PROJECTS = [
     # name, repo, language, what it does
@@ -119,7 +120,7 @@ def api(path: str, accept: str = "application/vnd.github+json", body: dict | Non
     if token := os.environ.get("GITHUB_TOKEN"):
         req.add_header("Authorization", f"Bearer {token}")
     try:
-        with urllib.request.urlopen(req) as r:
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
             return json.load(r)
     except urllib.error.HTTPError as e:
         sys.exit(f"GitHub API {e.code} on {path}: {e.read().decode()[:300]}")
@@ -129,15 +130,15 @@ def get(url: str):
     req = urllib.request.Request(url, headers={"User-Agent": f"{USER}-profile-readme"})
     for attempt in range(4):
         try:
-            with urllib.request.urlopen(req) as r:
+            with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
                 return json.load(r)
         except urllib.error.HTTPError as e:
             # A busy service (pypistats limits the runners' shared addresses) asks us to come
-            # back later, so wait as long as it says, or longer each time, and try again
+            # back later, so wait as long as it says, or longer each time, up to a minute
             if (e.code != 429 and e.code < 500) or attempt == 3:
                 raise
             wait = e.headers.get("Retry-After", "")
-            time.sleep(int(wait) if wait.isdigit() else 15 * 2 ** attempt)
+            time.sleep(min(int(wait) if wait.isdigit() else 15 * 2 ** attempt, 60))
 
 
 def downloads(repo: str, lang: str) -> int:
@@ -161,7 +162,7 @@ def calendar() -> dict:
     ones, while the profile counts private contributions too (without saying where they were)."""
     req = urllib.request.Request(f"https://github.com/users/{USER}/contributions",
                                  headers={"User-Agent": f"{USER}-profile-readme"})
-    with urllib.request.urlopen(req) as r:
+    with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
         html = r.read().decode()
     # Each day is a cell with its date and level, and a tooltip with its count
     tips = dict(re.findall(r'<tool-tip [^>]*for="([^"]+)"[^>]*>(No|[\d,]+) contributions? on', html))
