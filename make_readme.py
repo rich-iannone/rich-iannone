@@ -640,7 +640,7 @@ def view_favorites(tl, s, e, d):
 
 VIEWS = [(view_whoami, 5.5), (view_ls, 7), (view_replay, 11), (view_newest, 6.5),
          (view_downloads, 6.5), (view_releases, 7), (view_books, 6.5),
-         (view_contributions, 7.5), (view_favorites, 6)]
+         (view_contributions, 7.5), (view_favorites, 8)]
 
 
 # ---------------------------------------------------------------------------------------------
